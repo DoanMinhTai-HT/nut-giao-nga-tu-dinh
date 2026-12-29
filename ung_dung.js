@@ -59,8 +59,8 @@ async function xoay() {
 const trongO = (e, v) => { const r = e.getBoundingClientRect(); return XN ? [(v.clientY - r.top) / r.height, (r.right - v.clientX) / r.width] : [(v.clientX - r.left) / r.width, (v.clientY - r.top) / r.height]; };
 const NHE = HS.has('nang') ? false : mayNho || HS.has('nhe'), nho_ = { doc: k => { try { return localStorage.getItem(k); } catch { return null; } }, ghi: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { } } };
 /* lan truoc mo do dang (trinh duyet tu tat vi thieu bo nho) thi lan nay dung muc nhe nhat */
-const YEU = NHE && (HS.has('yeu') || nho_.doc('ntd-dangmo') == '1' || +nho_.doc('ntd-muc') >= 3 || (navigator.deviceMemory || 8) <= 2); let giuCo = false; if (NHE) { nho_.ghi('ntd-dangmo', '1'); addEventListener('pagehide', () => giuCo || nho_.ghi('ntd-dangmo', null)); }
-const cv = $('#c'), R = new T.WebGLRenderer({ canvas: cv, antialias: NHE && !YEU, powerPreference: 'high-performance' }); R.toneMapping = NHE ? T.AgXToneMapping : T.NoToneMapping; R.shadowMap.enabled = !YEU; R.shadowMap.type = NHE ? T.PCFShadowMap : T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; R.info.autoReset = false;
+const YEU = NHE && (HS.has('yeu') || nho_.doc('ntd-dangmo') == '1' || (navigator.deviceMemory || 8) <= 2); let giuCo = false; if (NHE) { nho_.ghi('ntd-dangmo', '1'); addEventListener('pagehide', () => giuCo || nho_.ghi('ntd-dangmo', null)); }
+const cv = $('#c'), R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); R.toneMapping = NHE ? T.AgXToneMapping : T.NoToneMapping; if (NHE) R.outputColorSpace = T.LinearSRGBColorSpace;   /* mau cuoi da chinh trong vat lieu; de chung mot chuong trinh khi ve ra anh va ra man hinh */ R.shadowMap.enabled = !YEU; R.shadowMap.type = NHE ? T.PCFShadowMap : T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; R.info.autoReset = false;
 cv.getBoundingClientRect = () => XN ? new DOMRect(0, 0, KW(), KH()) : Element.prototype.getBoundingClientRect.call(cv);
 for (const k of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) addEventListener(k, e => { if (!XN || !e.isTrusted || e.target != cv) return; e.stopImmediatePropagation(); cv.dispatchEvent(new PointerEvent(k, { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, button: e.button, buttons: e.buttons, clientX: e.clientY, clientY: innerWidth - e.clientX })); }, true);
 const S = new T.Scene(), cam = new T.PerspectiveCamera(38, 1.6, .4, 9000), dk = new OrbitControls(cam, cv);
@@ -107,7 +107,7 @@ function denXe(tong) { const g = new T.PlaneGeometry(1, 1).rotateX(-PI / 2).tran
 const giam = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 function toiGio(h) { if (giam()) return datGio(h); gioD = h; gioM = null; } function datMua(m) { muaD = m ? 1 : 0; $('#bMua').setAttribute('aria-pressed', !!m); if (giam()) { G.mua.value = muaD; datGio(gio); } }
 function chuyenTroi(dt) {
-  if (hao) { hao.material.uniforms.c.value = KH() * R.getPixelRatio(); hao.visible = G.dem.value > .01; mua.visible = G.mua.value > .01; if (xeD) xeD.visible = hao.visible && coXe; }
+  if (hao) { if (!NHE) hao.material.uniforms.c.value = KH() * R.getPixelRatio(); hao.visible = G.dem.value > .01; mua.visible = G.mua.value > .01; if (xeD) xeD.visible = hao.visible && coXe; }
   if (gioD == null && G.mua.value == muaD) return; const a = G.mua.value; G.mua.value = a < muaD ? min(muaD, a + dt / 2.5) : max(muaD, a - dt / 2.5);
   if (gioD != null) { gioM ??= gio; const d = gioD - gioM, b = dt * max(1.2, abs(d) * 1.1); gioM = abs(d) < .03 ? gioD : gioM + Math.sign(d) * min(abs(d), b); }
   const xong = gioM == gioD && G.mua.value == muaD; if (++demT % 3 && !xong) return; datGio(gioM ?? gio); if (gioM == gioD) gioD = gioM = null;
@@ -197,6 +197,33 @@ if (NHE) {
 }
 /* cac lop tu viet (troi, quang den, mua, bong xe...) cung phai qua chinh mau */
 function hoanThienNhe() { S.traverse(o => { const m = o.material; if (!m?.isShaderMaterial || m.userData.xong) return; m.userData.xong = 1; const i = m.fragmentShader.lastIndexOf('}'); m.fragmentShader = m.fragmentShader.slice(0, i) + '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'; m.needsUpdate = true; }); }
+/* ================= dien thoai: hai cach ve =================
+   Dang xoay: ve canh vao anh vua phai co khu rang cua, roi phong ra man hinh kem lam net.
+   Dung tay: canh dung yen ve mot lan o do net cao, lech nhau phan le diem anh 8 lan roi lay trung binh nen het rang cua; sau do moi khung chi dan anh do len va ve them xe, mua. Nhe hon ve lai ca canh nen vua net vua muot. */
+const TINH = { n: 0, N: 8, le: 0 }, LECH = [[0, 0], [.25, -.42], [-.38, .12], [.12, .37], [-.13, -.19], [.44, .19], [-.44, -.38], [-.25, .44]]; let rtD, rtT, rtA;
+const mPh = NHE && lop({ t: { value: null }, r: { value: new T.Vector2() } }, 'uniform sampler2D t;uniform vec2 r;void main(){vec3 c=texture2D(t,v).rgb,a=texture2D(t,v+vec2(r.x,0.)).rgb,b=texture2D(t,v-vec2(r.x,0.)).rgb,d=texture2D(t,v+vec2(0.,r.y)).rgb,e=texture2D(t,v-vec2(0.,r.y)).rgb,n=min(c,min(min(a,b),min(d,e))),x=max(c,max(max(a,b),max(d,e)));gl_FragColor=vec4(clamp(c+(c*4.-a-b-d-e)*.2,n,x),1.);}');
+const mGop = NHE && Object.assign(lop({ t: { value: null }, k: { value: 1 } }, 'uniform sampler2D t;uniform float k;void main(){gl_FragColor=vec4(texture2D(t,v).rgb,k);}'), { transparent: true, blending: T.NormalBlending });
+const mDan = NHE && Object.assign(lop({ t: { value: null }, d: { value: null } }, 'uniform sampler2D t;uniform highp sampler2D d;void main(){gl_FragColor=vec4(texture2D(t,v).rgb,1.);gl_FragDepth=textureLod(d,v,0.).x;}'), { depthTest: true, depthWrite: true, depthFunc: T.AlwaysDepth });
+/* isXRRenderTarget: de three giu chinh mau phim khi ve vao anh, giong het luc ve thang ra man hinh */
+function anhVe(w, h, o) { const x = new T.WebGLRenderTarget(w, h, o); x.isXRRenderTarget = true; x.texture.colorSpace = T.LinearSRGBColorSpace; return x; }
+function coNhe() {
+  const k = R.getPixelRatio(), W = max(2, KW() * k | 0), H = max(2, KH() * k | 0), p = min(k, YEU ? 1 : MUC[muc].px), w = max(2, KW() * p | 0), h = max(2, KH() * p | 0); TINH.n = 0; TINH.p = p; TINH.N = muc > 3 ? 6 : 8;
+  if (rtD?.width != w || rtD?.height != h) { rtD?.dispose(); rtD = anhVe(w, h, { samples: 4 }); }
+  if (rtA?.width != W || rtA?.height != H) { rtT?.depthTexture.dispose(); rtT?.dispose(); rtA?.dispose(); rtT = anhVe(W, H, { minFilter: T.NearestFilter, magFilter: T.NearestFilter }); rtT.depthTexture = new T.DepthTexture(W, H, T.UnsignedIntType); rtA = new T.WebGLRenderTarget(W, H, { depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); }
+}
+/* lop 0: canh dung yen, lop 1: xe, bong xe, den xe, quang den, mua */
+function chiaLop() { for (const o of [...xe.map(x => x[0]), xeM, xeD, hao, mua]) o.layers.set(1); for (const o of S.children) if (o.isLight) o.layers.enableAll(); }
+const veCanh = (t, l, px) => { l == 2 ? cam.layers.enableAll() : cam.layers.set(l); hao.material.uniforms.c.value = KH() * px; R.setRenderTarget(t); R.render(S, cam); };
+function veDong() { TINH.n = 0; veCanh(rtD, 2, TINH.p); mPh.uniforms.t.value = rtD.texture; mPh.uniforms.r.value.set(1 / rtD.width, 1 / rtD.height); ve(mPh, null); }
+function veYen() {
+  bong(); R.info.reset(); cam.updateMatrixWorld();
+  if (TINH.n < TINH.N && !(TINH.le ^= 1)) {   /* xen ke: mot khung cho xe chay, mot khung ve them mot lan canh net */
+    const [a, b] = LECH[TINH.n], w = KW(), h = KH(), k = R.getPixelRatio(), y = cao_.y; cam.setViewOffset(w, h, a / k, y + b / k, w, h); veCanh(rtT, 0, k); y ? cam.setViewOffset(w, h, 0, y, w, h) : cam.clearViewOffset();
+    TINH.n++; mGop.uniforms.t.value = rtT.texture; mGop.uniforms.k.value = 1 / TINH.n; const c = R.autoClear; R.autoClear = false; ve(mGop, rtA); R.autoClear = c; return;
+  }
+  if (TINH.n < 4) { const n = TINH.n; veDong(); TINH.n = n; return; }
+  mDan.uniforms.t.value = rtA.texture; mDan.uniforms.d.value = rtT.depthTexture; ve(mDan, null); const c = R.autoClear; R.autoClear = false; veCanh(null, 1, R.getPixelRatio()); R.autoClear = c;
+}
 
 
 /* ================= vat lieu chung cho ca mo hinh ================= */
@@ -284,7 +311,7 @@ const troiM = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, unifor
   fragmentShader: (NHE ? NHN : NH) + TROI + `varying vec3 d;uniform float uT,may,dia,nung;void main(){vec3 v=normalize(d),c=troi(v);if(v.y>.01){vec2 p=v.xz/(v.y+.09)*.85+vec2(uT*.0022,uT*.0009);float w=fb(p*.8+3.),n=fb(p*1.35+w*1.1),k=smoothstep(1.-may,1.-may+.36,n)*smoothstep(.01,.16,v.y),l=fb(p*1.35+w*1.1+sd.xz*.13);vec3 s=mix(chan*.78+dinh*.12,chan*.62+sc*.24,clamp(.55+(n-l)*2.6,0.,1.));s+=sc*pow(max(dot(v,sd),0.),18.)*.18*(1.-k);c=mix(c,s,k*.86);}c+=dia*sc*smoothstep(.99985,.99994,dot(v,sd))*26.;if(nung>0.){c=mix(c,vec3(dot(c,vec3(.25,.6,.15))),.8);if(v.y<0.)c=mix(c,vec3(dot(sc,vec3(.3,.6,.1)))*(.11+.30*max(sd.y,0.))*vec3(1.,.985,.94),smoothstep(0.,-.2,v.y));}gl_FragColor=vec4(c,1.);}` });
 const vom = new T.Mesh(new T.SphereGeometry(500, 48, 24), troiM); vom.frustumCulled = false; vom.renderOrder = -1; S.add(vom);
 const sMt = new T.Scene(), pm = NHE ? null : new T.PMREMGenerator(R); { const v = new T.Mesh(vom.geometry, troiM); v.frustumCulled = false; sMt.add(v); }
-const nang = new T.DirectionalLight('#fff', 3); nang.castShadow = true; nang.shadow.mapSize.setScalar(mayNho ? 2048 : 4096); nang.shadow.bias = -.00012; nang.shadow.radius = 2.2; S.add(nang, nang.target);
+const nang = new T.DirectionalLight('#fff', 3); nang.castShadow = true; nang.shadow.mapSize.setScalar(NHE ? 3072 : mayNho ? 2048 : 4096); nang.shadow.bias = -.00012; nang.shadow.radius = 2.2; S.add(nang, nang.target);
 const GOC = -151.02996724514205 * PI / 180, MAU = [[0, '#0a1020', '#262b3b', '#5f7396', .16, 2.1], [5, '#0a1020', '#262b3b', '#5f7396', .16, 2.1], [5.45, '#121a30', '#36384a', '#000000', 0, 1.35], [5.8, '#2c4168', '#8a7480', '#d9713a', .12, 1], [6.2, '#5f7fa6', '#e9b58d', '#ffb27a', 1.2, .8], [7.2, '#3f78b6', '#e6cfb4', '#ffd2a4', 2.7, .95], [8.8, '#2566ae', '#bdd2df', '#fff0e0', 3.9, 1.05], [12, '#1f5fac', '#b9d0e0', '#fff6e8', 3.7, .95], [15.4, '#2a69ae', '#c5d3d8', '#ffeed8', 3.8, 1.05], [16.9, '#4d7cae', '#ebc79c', '#ffc185', 2.5, .95], [17.8, '#55698f', '#e79a6c', '#ff9450', 1.1, .8], [18.2, '#2f4068', '#a8685a', '#e8692c', .15, .95], [18.6, '#151d36', '#463f50', '#000000', 0, 1.3], [19.2, '#0a1020', '#262b3b', '#5f7396', .16, 2.1], [24, '#0a1020', '#262b3b', '#5f7396', .16, 2.1]];
 let gio = 8.6, mtRT = null;
 function datGio(h) {
@@ -307,7 +334,7 @@ function bong() {
 
 /* ================= hau ky: che khuat moi truong, quang sang, anh mau phim ================= */
 const fS = new T.Scene(), fC = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), fQ = new T.Mesh(new T.PlaneGeometry(2, 2)); fQ.frustumCulled = false; fS.add(fQ);
-const lop = (u, f) => new T.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 v;\n' + f }), ve = (m, t) => { fQ.material = m; R.setRenderTarget(t); R.render(fS, fC); };
+function lop(u, f) { return new T.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 v;\n' + f }); } const ve = (m, t) => { fQ.material = m; R.setRenderTarget(t); R.render(fS, fC); };
 const mCK = lop({ d: { value: null }, pi: { value: new T.Matrix4() }, pr: { value: new T.Matrix4() }, r: { value: new T.Vector2() } }, `uniform highp sampler2D d;uniform mat4 pi,pr;uniform vec2 r;
 vec3 vt(vec2 u){vec4 p=pi*vec4(vec3(u,textureLod(d,u,0.).x)*2.-1.,1.);return p.xyz/p.w;}
 void main(){if(textureLod(d,v,0.).x>=1.){gl_FragColor=vec4(1.);return;}vec3 p=vt(v),a=vt(v+vec2(r.x,0.))-p,b=p-vt(v-vec2(r.x,0.)),c=vt(v+vec2(0.,r.y))-p,e=p-vt(v-vec2(0.,r.y)),n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(e.z)?c:e));
@@ -321,15 +348,15 @@ float xaz(vec2 u){float z=textureLod(d,u,0.).x*2.-1.;return 2.*zz.x*zz.y/(zz.y+z
 void main(){float z=xaz(v),w=0.,o=0.;for(int i=0;i<16;i++){vec2 q=v+(vec2(i%4,i/4)-1.5)*ra;float k=max(0.,1.-abs(xaz(q)-z)/(z*.03+.03))+.001;o+=textureLod(a,q,0.).x*k;w+=k;}o/=w;vec3 c=texture2D(t,v).rgb;c*=mix(vec3(o),pow(vec3(o),vec3(.82,.93,1.)),.5);c+=texture2D(b,v).rgb*.045;vec2 q=(v-.5)*vec2(1.,.8);c*=1.-dot(q,q)*.36;c=AgXToneMapping(c);float g=dot(c,vec3(.2126,.7152,.0722));c=max(vec3(0.),g+(c-g)*1.16);c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));c=mix(c,c*c*(3.-2.*c),.24);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;gl_FragColor=vec4(c,1.);}`);
 let rt, ao, bl = [], tiLe = 1, ban = 3, canVe = false;   /* canVe: khung ve vua bi doi co nen dang trong, phai ve lai truoc khi hien */
 function coKhung() {
-  canVe = true; xepKhung(); const w = KW(), h = KH(), k = min(devicePixelRatio, NHE ? YEU ? 1 : 1.35 : 1.6) * tiLe; R.setPixelRatio(k); R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 56 : 38; cam.updateProjectionMatrix(); const x = max(2, w * k | 0), y = max(2, h * k | 0);
-  ban = 3; if (NHE) return;
+  canVe = true; xepKhung(); const w = KW(), h = KH(), k = NHE ? min(devicePixelRatio, YEU ? 1.6 : 2.25, Math.sqrt(2.2e6 / (w * h))) : min(devicePixelRatio, 1.6) * tiLe; R.setPixelRatio(k); R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 56 : 38; cam.updateProjectionMatrix(); const x = max(2, w * k | 0), y = max(2, h * k | 0);
+  ban = 3; if (NHE) return coNhe();
   rt?.depthTexture?.dispose(); rt?.dispose(); ao?.dispose(); bl.forEach(b => b.dispose()); rt = new T.WebGLRenderTarget(x, y, { type: T.HalfFloatType, samples: 4 }); rt.depthTexture = new T.DepthTexture(x, y, T.FloatType); ao = new T.WebGLRenderTarget(x >> 1, y >> 1, { depthBuffer: false }); bl = []; for (let i = 1; i < 7; i++) bl.push(new T.WebGLRenderTarget(max(2, x >> i), max(2, y >> i), { type: T.HalfFloatType, depthBuffer: false })); ban = 3;
 }
 /* man hinh hep: day tam hinh len phan khong bi bang che */
 const cao_ = { day: 0, bang: 0, y: 0 };
 function lechHinh(dt) { const w = KW(), h = KH(), an = document.body.classList.contains('an'), m = w > 860 || h < 500 || an ? 0 : min(h * .36, (cao_.day + cao_.bang) * .5 - 30), y = abs(m - cao_.y) < .6 ? m : cao_.y + (m - cao_.y) * min(1, dt * 7), v = cam.view; if (y == cao_.y && (y ? v?.enabled && v.fullWidth == w && v.fullHeight == h : !v?.enabled)) return; cao_.y = y; y ? cam.setViewOffset(w, h, 0, y, w, h) : cam.clearViewOffset(); ban = max(ban, 2); }
 function veKhung() {
-  canVe = false; bong(); R.info.reset(); cam.updateMatrixWorld(); if (NHE) { R.setRenderTarget(null); R.render(S, cam); return; } R.setRenderTarget(rt); R.render(S, cam); let u = mCK.uniforms; u.d.value = rt.depthTexture; u.pi.value.copy(cam.projectionMatrixInverse); u.pr.value.copy(cam.projectionMatrix); u.r.value.set(1 / ao.width, 1 / ao.height); ve(mCK, ao);
+  canVe = false; bong(); R.info.reset(); cam.updateMatrixWorld(); if (NHE) return veDong(); R.setRenderTarget(rt); R.render(S, cam); let u = mCK.uniforms; u.d.value = rt.depthTexture; u.pi.value.copy(cam.projectionMatrixInverse); u.pr.value.copy(cam.projectionMatrix); u.r.value.set(1 / ao.width, 1 / ao.height); ve(mCK, ao);
   let q = rt; for (const b of bl) { mXu.uniforms.t.value = q.texture; mXu.uniforms.r.value.set(.5 / q.width, .5 / q.height); mXu.uniforms.k.value = q == rt ? 1 : 0; ve(mXu, b); q = b; } for (let i = bl.length - 1; i > 0; i--) { mLe.uniforms.t.value = bl[i].texture; mLe.uniforms.r.value.set(1 / bl[i].width, 1 / bl[i].height); const c = R.autoClear; R.autoClear = false; ve(mLe, bl[i - 1]); R.autoClear = c; }
   u = mCh.uniforms; u.t.value = rt.texture; u.a.value = ao.texture; u.b.value = bl[0].texture; u.d.value = rt.depthTexture; u.ra.value.set(1 / ao.width, 1 / ao.height); u.zz.value.set(cam.near, cam.far); ve(mCh, null);
 }
@@ -373,7 +400,7 @@ const W = (s, y, z) => V(s - 320, z, -y), GN = [['Toàn cảnh', 320, [142, -168
 let vi = 0, bay = null; const em = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 function bayToi(p, q, s) { const l = cam.position.distanceTo(p); if (cam.aspect < 1 && p.y > 20) p = q.clone().add(p.clone().sub(q).multiplyScalar(1.12)); bay = { a: cam.position.clone(), b: p, c: dk.target.clone(), d: q, t: 0, s: s || kep(1.4 + l / 110, 1.6, 4.6), n: min(l * .13, 45) }; if (s === 0 || matchMedia('(prefers-reduced-motion:reduce)').matches) bay.t = 1; }
 function den(i, s) { vi = (i + GN.length) % GN.length; const g = GN[vi]; bayToi(W(...g[2]), W(...g[3]), s); $('#gTen').textContent = g[0]; $('#gSo').textContent = `Góc nhìn ${vi + 1} trên ${GN.length}`; document.querySelectorAll('#doc .moc').forEach((e, j) => e.setAttribute('aria-current', j == vi)); CK.chon ? boChon() : napTM(); }
-Object.assign(dk, { enableDamping: true, dampingFactor: .07, maxPolarAngle: PI * .53, minDistance: 3, maxDistance: 900, zoomToCursor: true, rotateSpeed: .55, panSpeed: .8 }); dk.addEventListener('start', () => bay = null);
+Object.assign(dk, { enableDamping: true, dampingFactor: .07, maxPolarAngle: PI * .53, minDistance: 3, maxDistance: 900, zoomToCursor: true, ...(NHE ? { dampingFactor: .12 } : {}), rotateSpeed: .55, panSpeed: .8 }); dk.addEventListener('start', () => bay = null);
 const phim = {}; addEventListener('keydown', e => { if (e.target.id == 'h') return; phim[e.code] = 1; if (e.code == 'KeyH') $('#bAn').click(); if (e.code == 'BracketRight') den(vi + 1); if (e.code == 'BracketLeft') den(vi - 1); }); addEventListener('keyup', e => phim[e.code] = 0); addEventListener('blur', () => { for (const k in phim) phim[k] = 0; });
 function diChuyen(dt) {
   if (bay) { bay.t = min(1, bay.t + dt / bay.s); const k = em(bay.t); cam.position.lerpVectors(bay.a, bay.b, k); cam.position.y += sin(PI * k) * bay.n; dk.target.lerpVectors(bay.c, bay.d, k); cam.lookAt(dk.target); if (bay.t >= 1) bay = null; return true; }
@@ -617,29 +644,29 @@ function hienNhanh() {
 }
 
 /* ================= dien thoai: do suc may ngay sau man hinh cho, chon muc ve vua suc roi moi mo ================= */
-/* net: do net anh, ct: chi tiet nho cua nha con ve trong khoang cach nay (m), xe: phan xe con chay, la: cum cay thap */
-const MUC = [{ net: 1, ct: 1e9, xe: 1, la: 1 }, { net: .85, ct: 120, xe: 1, la: 1 }, { net: .75, ct: 40, xe: .5, la: 0 }, { net: .65, ct: 0, xe: .25, la: 0 }, { net: .55, ct: -1e9, xe: 0, la: 0 }]; let muc = 0;
+/* px: do net luc dang xoay (diem anh tren moi don vi man hinh), ct: chi tiet nho cua nha con ve trong khoang cach nay (m), xe: phan xe con chay, la: cum cay thap. Dung tay thi muc nao cung ve lai net het co */
+const MUC = [{ px: 2.25, ct: 1e9, xe: 1, la: 1 }, { px: 1.9, ct: 1e9, xe: 1, la: 1 }, { px: 1.6, ct: 250, xe: 1, la: 1 }, { px: 1.4, ct: 140, xe: .8, la: 1 }, { px: 1.25, ct: 80, xe: .6, la: 0 }, { px: 1, ct: 20, xe: .4, la: 0 }]; let muc = 2;
 function datMuc(k) {
-  muc = kep(k, 0, MUC.length - 1); const m = MUC[muc]; coXe = m.xe > 0; let n = 0; for (const [o, L] of xe) { o.visible = coXe; n += o.count = Math.ceil(L.length * m.xe); } xeM.visible = coXe; xeM.count = xeD.count = n; if (!coXe) xeD.visible = false;
-  if (tiLe != m.net) { tiLe = m.net; coKhung(); } locGan(true); ban = 3;
+  muc = kep(k, 0, MUC.length - 1); const m = MUC[muc]; let n = 0; for (const [o, L] of xe) n += o.count = Math.ceil(L.length * m.xe); xeM.count = xeD.count = n; coNhe(); locGan(true); ban = 3;
 }
 function locGan(ep) {
   const m = MUC[muc], p = cam.position, thap = p.y < 45; if (!ep && locGan.p && locGan.p.distanceToSquared(p) < 9) return; (locGan.p ||= V(0, 0, 0)).copy(p);
   for (const o of S.children) if (o.userData.ct) { const b = o.boundingSphere; o.visible = b.center.distanceTo(p) - b.radius < m.ct; } else if (o.userData.g == 5) o.visible = thap && !!m.la;   /* nhin tu cao thi bo cum cay thap trong dao, khong con thay ro */
 }
 async function doSuc() {
-  const g = R.getContext(), x = new Uint8Array(4), do_ = async () => { const L = []; for (let i = 0; i < 4; i++) { const t = performance.now(); veKhung(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, x); L.push(performance.now() - t); await nghi(); } return min(...L.slice(1)); };
-  datMuc(+nho_.doc('ntd-muc') || 0); let t = await do_(); const t0 = t; if (t < 10 && muc) { const c = muc; datMuc(c - 1); if ((t = await do_()) > 20) datMuc(c); } else while (t > 25 && muc < MUC.length - 1) { datMuc(t > 60 ? muc + 2 : muc + 1); t = await do_(); }
-  nho_.ghi('ntd-muc', muc || null); doSuc.kq = [t0, t, muc];
+  const g = R.getContext(), x = new Uint8Array(4), do_ = async k => { datMuc(k); veKhung(); await nghi(); let t = 1e9; for (let i = 0; i < 4; i++) { const t0 = performance.now(); veKhung(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, x); t = min(t, performance.now() - t0); await nghi(); } return t; };
+  const cu = nho_.doc('ntd-muc2'), k0 = cu == null ? 2 : +cu, kq = [[k0, await do_(k0)]]; let t = kq[0][1];
+  if (t < 15) while (muc > 0) { const k = muc; t = await do_(k - 1); kq.push([k - 1, t]); if (t > 22) { datMuc(k); break; } if (t > 15) break; } else while (t > 28 && muc < MUC.length - 1) { t = await do_(t > 60 ? muc + 2 : muc + 1); kq.push([muc, t]); }
+  nho_.ghi('ntd-muc2', muc); doSuc.kq = kq;
 }
 
 /* ================= chay ================= */
 let truoc = 0, ft = 16, dem = 0, veL = 0, ftCu = 0, khoa = 0, khoaLen = 0;
 function khung(n) {
-  requestAnimationFrame(khung); const dt = min(.06, (n - truoc) / 1000), tho = n - truoc; truoc = n; chayTQ(dt); lechHinh(dt); const d = diChuyen(dt); chayXe(dt); chuyenTroi(dt); chayAm(dt); if (coXe && !document.hidden) ban = max(ban, 1); if (d) ban = max(ban, 2); if (!canVe && (ban <= 0 && n - veL < (muc > 3 && G.mua.value < .01 ? 1500 : 90) || NHE && !d && !TQ.on && n - veL < 30)) return; if (ban > 0) ban--; G.t.value += min(.1, (n - veL) / 1000); const lt = n - veL; veL = n; veKhung();
+  requestAnimationFrame(khung); const dt = min(.06, (n - truoc) / 1000), tho = n - truoc; truoc = n; chayTQ(dt); lechHinh(dt); const d = diChuyen(dt); chayXe(dt); chuyenTroi(dt); chayAm(dt); if (coXe && !document.hidden) ban = max(ban, 1); if (d) ban = max(ban, 2); const yen = NHE && !canVe && !d && !TQ.on && ban < 2 && gioD == null && G.mua.value == muaD; if (!canVe && (ban <= 0 && n - veL < 90 && !(yen && TINH.n < TINH.N) || NHE && !d && !TQ.on && n - veL < 30)) return; if (ban > 0) ban--; G.t.value += min(.1, (n - veL) / 1000); const lt = n - veL; veL = n; yen ? veYen() : veKhung();
   datNhan(); datMat(); const x = $('#toi'); if (x) { const s = kep(X_((cam.position.x + dk.target.x) / 2 + 320), 0, 1000); x.setAttribute('x1', s); x.setAttribute('x2', s); }
-  /* dien thoai: may nong len hoac dang ban viec khac lam khung hinh cham thi ha them mot muc, nho cho lan mo sau. Dung yen co xe chay thi nhip dinh san la 33 ms */
-  if (NHE) { locGan(); if (lt < 600 && !document.hidden && (d || TQ.on || coXe) && ban < 3) { ft = ft * .93 + lt * .07; if (++dem > 60) { dem = 0; if (ft > (d || TQ.on ? 38 : 46) && n > khoa && muc < MUC.length - 1) { datMuc(ft > 80 ? muc + 2 : muc + 1); nho_.ghi('ntd-muc', muc); khoa = n + 8000; ft = 30; } } } if (canVe) veKhung(); return; }
+  /* dien thoai: may nong len hoac dang ban viec khac lam khung hinh cham thi ha them mot muc, nho cho lan mo sau. Chi do luc dang xoay */
+  if (NHE) { locGan(); if (lt < 600 && !document.hidden && (d || TQ.on)) { ft = ft * .93 + lt * .07; if (++dem > 50) { dem = 0; if (ft > 36 && n > khoa && muc < MUC.length - 1) { datMuc(ft > 80 ? muc + 2 : muc + 1); nho_.ghi('ntd-muc2', muc); khoa = n + 6000; ft = 30; } } } if (canVe) veKhung(); return; }
   if (NHE && ft > 48 && tiLe <= .55 && coXe && n > 15000 && dem > 40) { coXe = false; for (const [o] of xe) o.visible = false; xeM.visible = false; xeD.visible = false; }   /* da giam net ma van cham: bo xe */
   if (lt < 600 && !dangDich && !document.hidden) { ft = ft * .93 + lt * .07; if (++dem > 45) { dem = 0; if (ftCu && ft > ftCu * .88) { tiLe = min(1, tiLe + .15); khoa = n + 60000; ftCu = 0; coKhung(); }   /* giam net ma khong nhanh hon thi tra lai */
       else if (ft > 30 && tiLe > .55 && n > khoa) { ftCu = ft; khoaLen = n + 60000; tiLe = max(.5, tiLe - (ft > 60 ? .3 : .15)); coKhung(); } else if (ftCu = 0, ft < 17.5 && tiLe < 1 && n > khoaLen) { tiLe = min(1, tiLe + .1); coKhung(); } } }
@@ -652,12 +679,12 @@ function khung(n) {
       const h = H.hinh[i]; if (h.g == 7) continue; const g = luoi(h, B), m = h.g == 5 ? m2 : m1; let o; if (h.n) { o = new T.InstancedMesh(g, m, h.n); const t = new Float32Array(B.slice(h.t, h.t + 48 * h.n).buffer), M = new T.Matrix4(); for (let k = 0; k < h.n; k++) { const a = t.subarray(k * 12, k * 12 + 12); M.set(...a, 0, 0, 0, 1); o.setMatrixAt(k, M); } o.userData.e = new Uint16Array(B.slice(h.e, h.e + 2 * h.n).buffer); } else o = new T.Mesh(g, m);
       o.castShadow = h.g != 7 && !(NHE && (h.g == 5 || h.g == 1)); o.receiveShadow = true; o.matrixAutoUpdate = false; o.userData.g = h.g; S.add(o); tg += h.ni / 3 * (h.n || 1); if (i % 24 == 0) await bao('Đang dựng cầu và đường', .3 + .45 * i / H.hinh.length);
     }
-    await bao('Đang dựng phố xá xung quanh', .76); tg += await canhQuan(Q, QB, nen0, m1); lapDen(H.doc); lapCK(H); if (NHE) { banDoDen(); hoanThienNhe(); } banDo(); if (!hep()) { batTat('tm', true); batTat('bd', true); } { const o = new ResizeObserver(() => { cao_.day = $('#day').offsetHeight; cao_.bang = $('#bang').offsetHeight; document.body.style.setProperty('--day', cao_.day + 'px'); }); o.observe($('#day')); o.observe($('#bang')); } await bao('Đang chiếu sáng', .88); coKhung(); { let hen; addEventListener('resize', () => { coKhung(); clearTimeout(hen); hen = setTimeout(coKhung, 350); }); }   /* trinh duyet dien thoai bao kich thuoc hai lan khi xoay */ if (hep()) thuGon(true); matCat(H.doc); G.mua.value = +(HS.get('mua') || 0) ? 1 : 0; datMua(G.mua.value); datGio(+(HS.get('gio') || 8.6)); den(+(HS.get('goc') || 0), 0); diChuyen(0); R.setRenderTarget(NHE ? null : rt); const ngam = !NHE && !HS.has('cho') && R.extensions.has('KHR_parallel_shader_compile'); if (!ngam) $('#cho').classList.add('dich'); await bao('Đang chuẩn bị hình ảnh, mất vài giây', .97); if (ngam) hienNhanh(); else await R.compileAsync(S, cam);   /* dung khung dich cua anh, neu khong moi chuong trinh ve bi dich hai lan */
+    await bao('Đang dựng phố xá xung quanh', .76); tg += await canhQuan(Q, QB, nen0, m1); lapDen(H.doc); lapCK(H); if (NHE) { banDoDen(); hoanThienNhe(); chiaLop(); } banDo(); if (!hep()) { batTat('tm', true); batTat('bd', true); } { const o = new ResizeObserver(() => { cao_.day = $('#day').offsetHeight; cao_.bang = $('#bang').offsetHeight; document.body.style.setProperty('--day', cao_.day + 'px'); }); o.observe($('#day')); o.observe($('#bang')); } await bao('Đang chiếu sáng', .88); coKhung(); { let hen; addEventListener('resize', () => { coKhung(); clearTimeout(hen); hen = setTimeout(coKhung, 350); }); }   /* trinh duyet dien thoai bao kich thuoc hai lan khi xoay */ if (hep()) thuGon(true); matCat(H.doc); G.mua.value = +(HS.get('mua') || 0) ? 1 : 0; datMua(G.mua.value); datGio(+(HS.get('gio') || 8.6)); den(+(HS.get('goc') || 0), 0); diChuyen(0); R.setRenderTarget(NHE ? null : rt); const ngam = !NHE && !HS.has('cho') && R.extensions.has('KHR_parallel_shader_compile'); if (!ngam) $('#cho').classList.add('dich'); await bao('Đang chuẩn bị hình ảnh, mất vài giây', .97); if (ngam) hienNhanh(); else await R.compileAsync(S, cam);   /* dung khung dich cua anh, neu khong moi chuong trinh ve bi dich hai lan */
      veKhung(); await nghi(); if (NHE) { await bao('Đang chỉnh cho vừa sức máy', .98); await doSuc(); } else veKhung();
     for (const [b, l] of [['#bTM', 'tm'], ['#bBD', 'bd']]) $(b).onclick = () => batTat(l, !document.body.classList.contains(l)); $('#bTen').onclick = () => { hienTen = !hienTen; $('#bTen').setAttribute('aria-pressed', hienTen); datNhan(); ban = 2; }; $('#h').oninput = e => { gioD = gioM = null; datGio(+e.target.value); }; $('#bNgay').onclick = () => toiGio(8.6); $('#bDem').onclick = () => toiGio(19.5); $('#bMua').onclick = () => datMua(!muaD); $('#bAm').onclick = () => batAm(!AT.on); $('#bTQ').onclick = () => batTQ(!TQ.on); $('#bXn').onclick = xoay; $('#bGon').onclick = () => thuGon(!document.body.classList.contains('gon')); $('#truoc').onclick = () => den(vi - 1); $('#sau').onclick = () => den(vi + 1); $('#bAn').onclick = $('#bHien').onclick = () => document.body.classList.toggle('an'); $('#bTo').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     $('#bAnh').onclick = () => { veKhung(); cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'Nut-giao-Nga-Tu-Dinh.jpg'; a.click(); }, 'image/jpeg', .93); };
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (NHE) { giuCo = true; nho_.ghi('ntd-dangmo', '1'); } const b = document.createElement('button'); b.textContent = 'Mở lại mô hình'; b.onclick = () => location.reload(); $('#cho').classList.remove('xong'); $('#tt').replaceChildren('Máy đã tạm ngắt phần đồ họa, thường do thiếu bộ nhớ.', b); });
-    window.UD = { datMuc, doSuc, muc: () => muc, cao_, lechHinh, AT, TQ, DEN, batTQ, batAm, chayTQ, datMua, toiGio, chuyenTroi, chayXe, coKhung, CK, chamTai, chonCK, boChon, timCK, tin, hinhCK, TM, GN, cd, R, S, cam, dk, G, H, tg, veKhung, datGio, den, nhin: (p, q) => { bay = null; cam.position.copy(W(...p)); dk.target.copy(W(...q)); dk.update(); veKhung(); }, buoc: (t, n = 60) => { for (let i = 0; i < t * n; i++) diChuyen(1 / n); veKhung(); return cam.position.toArray().map(x => +x.toFixed(1)); }, ve: () => R.info.render };
+    window.UD = { TINH, veYen, datMuc, doSuc, muc: () => muc, cao_, lechHinh, AT, TQ, DEN, batTQ, batAm, chayTQ, datMua, toiGio, chuyenTroi, chayXe, coKhung, CK, chamTai, chonCK, boChon, timCK, tin, hinhCK, TM, GN, cd, R, S, cam, dk, G, H, tg, veKhung, datGio, den, nhin: (p, q) => { bay = null; cam.position.copy(W(...p)); dk.target.copy(W(...q)); dk.update(); veKhung(); }, buoc: (t, n = 60) => { for (let i = 0; i < t * n; i++) diChuyen(1 / n); veKhung(); return cam.position.toArray().map(x => +x.toFixed(1)); }, ve: () => R.info.render };
     await bao('Sẵn sàng', 1); setTimeout(() => giuCo || nho_.ghi('ntd-dangmo', null), 6000); requestAnimationFrame(n => { truoc = veL = n; khung(n); }); $('#cho').classList.add('xong');
   } catch (e) { console.error(e); $('#tt').innerHTML = '<span id="loi"></span>'; $('#loi').textContent = 'Không mở được mô hình: ' + e.message + '. Hãy thử trình duyệt Chrome hoặc Edge bản mới.'; }
 })();
